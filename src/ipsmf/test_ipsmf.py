@@ -59,7 +59,52 @@ class IPSMFTests(unittest.TestCase):
             mask |= new
         actual, info = detect_impulses(image)
         self.assertEqual(info['WD'], 5)
+        self.assertEqual(info['wd_mode'], 'adaptive')
         np.testing.assert_array_equal(actual, mask)
+
+    def test_clean_neighbor_metrics_and_gp_variation(self):
+        image = np.full((5, 5), 100, dtype=np.uint8)
+        mask = np.zeros((5, 5), dtype=bool)
+        mask[2, 2] = True  # memiliki 8 tetangga bersih pada WF=3
+        mask[0, 0] = True  # pojok: pada padding reflect juga punya tetangga bersih
+        _, info_gp5 = restore_image(image, mask, WF=3, GP=5)
+        self.assertEqual(info_gp5['resolved_pixels'], 2)
+        self.assertEqual(info_gp5['unresolved_pixels'], 0)
+        self.assertEqual(info_gp5['min_clean_neighbors_used'], 8)
+        self.assertAlmostEqual(info_gp5['avg_clean_neighbors_used'], 8.0)
+
+        # Kasus 4 tetangga bersih di sekitar pusat -> lolos jika GP=4, macet jika GP=5
+        stall_mask = np.ones((5, 5), dtype=bool)
+        stall_mask[1:3, 1:3] = False  # piksel (1,1) tidak rusak; di sekitar (2,2) ada 3 bersih; (1,3) ada 2..
+        stall_mask[:] = True
+        stall_mask[0, 1] = False
+        stall_mask[1, 0] = False
+        stall_mask[1, 2] = False
+        stall_mask[2, 1] = False
+        _, info_fail = restore_image(image, stall_mask, WF=3, GP=5)
+        self.assertEqual(info_fail['resolved_pixels'], 0)
+        self.assertIsNone(info_fail['avg_clean_neighbors_used'])
+        _, info_pass = restore_image(image, stall_mask, WF=3, GP=4)
+        self.assertGreaterEqual(info_pass['resolved_pixels'], 1)
+        self.assertGreaterEqual(info_pass['min_clean_neighbors_used'], 4)
+
+    def test_wf_and_wd_override_and_validation(self):
+        image = np.full((11, 11), 120, dtype=np.uint8)
+        image[5, 5] = 255
+        result, mask, info = ipsmf_filter(image, GP=12, WF=5, WD=5, return_info=True)
+        self.assertEqual(info['WF'], 5)
+        self.assertEqual(info['WD'], 5)
+        self.assertEqual(info['wd_mode'], 'override')
+        self.assertEqual(info['GP'], 12)
+        self.assertEqual(int(mask.sum()), 1)
+        self.assertEqual(int(result[5, 5]), 120)
+
+        with self.assertRaises(ValueError):
+            ipsmf_filter(image, GP=9, WF=3)
+        with self.assertRaises(ValueError):
+            ipsmf_filter(image, GP=5, WF=4)
+        with self.assertRaises(ValueError):
+            detect_impulses(image, WD=4)
 
 
 if __name__ == '__main__':

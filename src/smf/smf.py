@@ -15,8 +15,8 @@ def smf_filter(image, window=3):
     """Median sinkron, padding reflect. Mask keluaran = hasil != input."""
     if image.ndim != 2 or image.dtype != np.uint8:
         raise ValueError('Input harus grayscale uint8 dua dimensi.')
-    if window < 1 or window % 2 == 0:
-        raise ValueError('Ukuran jendela harus positif dan ganjil.')
+    if isinstance(window, bool) or not isinstance(window, int) or window < 3 or window % 2 == 0:
+        raise ValueError('Ukuran jendela harus bilangan bulat ganjil >= 3.')
     padded = np.pad(image, window // 2, mode='reflect')
     windows = sliding_window_view(padded, (window, window))
     result = np.median(windows, axis=(-2, -1)).astype(np.uint8)
@@ -26,12 +26,17 @@ def smf_filter(image, window=3):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, default=ROOT / 'dataset' / 'citra_berderau')
-    parser.add_argument('--output', type=Path, default=ROOT / 'hasil' / 'smf')
-    parser.add_argument('--mask_output', type=Path, default=ROOT / 'mask_deteksi' / 'smf')
+    parser.add_argument('--output', type=Path, default=None)
+    parser.add_argument('--mask_output', type=Path, default=None)
     parser.add_argument('--window', type=int, default=3)
     args = parser.parse_args()
-    if args.window < 1 or args.window % 2 == 0:
-        parser.error('--window wajib positif dan ganjil.')
+    if args.window < 3 or args.window % 2 == 0:
+        parser.error('--window wajib bilangan bulat ganjil >= 3.')
+    tag = 'smf' if args.window == 3 else f'smf_w{args.window}'
+    if args.output is None:
+        args.output = ROOT / 'hasil' / tag
+    if args.mask_output is None:
+        args.mask_output = ROOT / 'mask_deteksi' / tag
     if not args.input.is_dir():
         parser.error('Folder input tidak ditemukan.')
     # Hanya citra derau generator; mask dan gambar bukti tidak ikut difilter.
