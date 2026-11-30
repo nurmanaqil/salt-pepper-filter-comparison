@@ -9,7 +9,7 @@ import unittest
 import numpy as np
 from PIL import Image
 
-from evaluasi.evaluasi import evaluate_pair, load_gray, main
+from evaluasi.evaluasi import compute_ssim, evaluate_pair, load_gray, main
 
 
 class EvaluasiTests(unittest.TestCase):
@@ -82,7 +82,54 @@ class EvaluasiTests(unittest.TestCase):
                       '--restored', str(folder / 'restored.png')])
             self.assertIn('mse_berubah_hasil: 10', output.getvalue())
             self.assertIn('psnr_global_hasil_db: 41.1411035653', output.getvalue())
+            self.assertIn('ssim_global_hasil: NA', output.getvalue())
             self.assertEqual(len(list(folder.iterdir())), 3)
+
+    def test_ssim_identical_images_is_one(self):
+        const_img = np.full((15, 15), 128, dtype=np.uint8)
+        self.assertAlmostEqual(compute_ssim(const_img, const_img), 1.0, places=12)
+
+        rng = np.random.default_rng(7)
+        textured = rng.integers(0, 256, size=(32, 32), dtype=np.uint8)
+        self.assertAlmostEqual(compute_ssim(textured, textured), 1.0, places=12)
+
+    def test_ssim_symmetry_range_and_noise_degradation(self):
+        rng = np.random.default_rng(99)
+        clean = rng.integers(40, 220, size=(32, 32), dtype=np.uint8)
+        noisy = clean.copy()
+        noisy[::3, ::3] = 255
+        noisy[1::4, 1::4] = 0
+
+        s_ab = compute_ssim(clean, noisy)
+        s_ba = compute_ssim(noisy, clean)
+        self.assertAlmostEqual(s_ab, s_ba, places=12)
+        self.assertGreaterEqual(s_ab, -1.0)
+        self.assertLess(s_ab, 1.0)
+
+    def test_ssim_validation(self):
+        small = np.full((10, 10), 100, dtype=np.uint8)
+        with self.assertRaises(ValueError):
+            compute_ssim(small, small)
+        valid = np.full((16, 16), 100, dtype=np.uint8)
+        with self.assertRaises(ValueError):
+            compute_ssim(valid, np.full((16, 15), 100, dtype=np.uint8))
+        with self.assertRaises(ValueError):
+            compute_ssim(valid.astype(np.float64), valid)
+
+    def test_evaluate_pair_includes_ssim_for_sufficient_size(self):
+        rng = np.random.default_rng(123)
+        clean = rng.integers(60, 200, size=(24, 24), dtype=np.uint8)
+        noisy = clean.copy()
+        noisy[5, 5] = 255
+        noisy[10, 10] = 0
+        restored = clean.copy()
+        restored[5, 5] = 130
+
+        result = evaluate_pair(clean, noisy, restored)
+        self.assertIsNotNone(result['ssim_global_input'])
+        self.assertIsNotNone(result['ssim_global_hasil'])
+        self.assertGreater(result['ssim_global_hasil'], result['ssim_global_input'])
+        self.assertEqual(result['metric_note'], '')
 
 
 if __name__ == '__main__':
