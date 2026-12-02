@@ -5,7 +5,8 @@ tulisan tangan pada halaman IAM grayscale 8-bit, lalu memotong area persegi
 1:1 tanpa resize atau binarisasi.
 
 Jalankan dari root proyek:
-    python src/crop/crop_tulisan.py --sizes 512 1024
+    python src/crop/crop_tulisan.py
+    python src/crop/crop_tulisan.py --sizes 1920
 """
 
 import argparse
@@ -137,7 +138,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'original')
     parser.add_argument('--output', type=Path, default=BASE / 'dataset' / 'hasil_crop_multi')
-    parser.add_argument('--sizes', type=int, nargs='+', default=[512, 1024])
+    parser.add_argument('--sizes', type=int, nargs='+', default=[1920])
     args = parser.parse_args()
 
     if not args.input.is_dir():
