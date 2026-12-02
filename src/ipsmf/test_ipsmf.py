@@ -106,6 +106,17 @@ class IPSMFTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             detect_impulses(image, WD=4)
 
+    def test_uniform_window_and_configurable_gp(self):
+        image = np.full((9, 9), 120, dtype=np.uint8)
+        image[4, 4] = 0
+        for gp in (3, 5):
+            result, mask, info = ipsmf_filter(image, GP=gp, WF=3, WD=3, return_info=True)
+            self.assertEqual(info['WD'], 3)
+            self.assertEqual(info['WF'], 3)
+            self.assertEqual(info['GP'], gp)
+            self.assertEqual(int(mask.sum()), 1)
+            self.assertEqual(int(result[4, 4]), 120)
+
 
 if __name__ == '__main__':
     unittest.main()

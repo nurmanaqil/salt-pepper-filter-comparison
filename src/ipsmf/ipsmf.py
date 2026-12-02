@@ -164,27 +164,39 @@ def main():
     parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'citra_berderau')
     parser.add_argument('--output', type=Path, default=None)
     parser.add_argument('--mask_output', type=Path, default=None)
+    parser.add_argument('--window', type=int, default=3)
     parser.add_argument('--gp', '--GP', dest='GP', type=int, default=5)
-    parser.add_argument('--wf', '--WF', dest='WF', type=int, default=3)
+    parser.add_argument('--wf', '--WF', dest='WF', type=int, default=None)
     parser.add_argument('--wd', '--WD', dest='WD', type=int, default=None)
+    parser.add_argument('--adaptive-wd', action='store_true',
+                        help='Gunakan WD adaptif Boo et al. (2009) alih-alih menyamakan WD=--window')
     parser.add_argument('--max_iter', type=int, default=MAX_RECOVERY_ITER)
     args = parser.parse_args()
-    if args.WF < 3 or args.WF % 2 == 0:
+    if args.window < 3 or args.window % 2 == 0:
+        parser.error('--window wajib bilangan bulat ganjil >= 3.')
+    if args.adaptive_wd and args.WD is not None:
+        parser.error('Gunakan salah satu antara --wd atau --adaptive-wd.')
+    wf_val = args.window if args.WF is None else args.WF
+    wd_val = None if args.adaptive_wd else (args.window if args.WD is None else args.WD)
+    if wf_val < 3 or wf_val % 2 == 0:
         parser.error('--wf wajib bilangan bulat ganjil >= 3.')
-    max_neighbors = args.WF * args.WF - 1
+    max_neighbors = wf_val * wf_val - 1
     if not 1 <= args.GP <= max_neighbors:
-        parser.error(f'--gp wajib berada di rentang 1..{max_neighbors} untuk WF={args.WF}.')
-    if args.WD is not None and (args.WD < 3 or args.WD % 2 == 0):
+        parser.error(f'--gp wajib berada di rentang 1..{max_neighbors} untuk WF={wf_val}.')
+    if wd_val is not None and (wd_val < 3 or wd_val % 2 == 0):
         parser.error('--wd wajib bilangan bulat ganjil >= 3.')
     if args.max_iter < 1:
         parser.error('--max_iter harus positif.')
 
-    if args.GP == 5 and args.WF == 3 and args.WD is None and args.max_iter == MAX_RECOVERY_ITER:
+    if args.GP == 5 and wf_val == 3 and wd_val == 3 and args.max_iter == MAX_RECOVERY_ITER:
         tag = 'ipsmf'
+    elif wd_val == wf_val:
+        tag = f'ipsmf_w{wf_val}_gp{args.GP}'
+        if args.max_iter != MAX_RECOVERY_ITER:
+            tag += f'_iter{args.max_iter}'
     else:
-        tag = f'ipsmf_gp{args.GP}_wf{args.WF}'
-        if args.WD is not None:
-            tag += f'_wd{args.WD}'
+        tag = f'ipsmf_gp{args.GP}_wf{wf_val}'
+        tag += f'_wd{wd_val}' if wd_val is not None else '_adaptive'
         if args.max_iter != MAX_RECOVERY_ITER:
             tag += f'_iter{args.max_iter}'
     if args.output is None:
@@ -194,7 +206,7 @@ def main():
 
     try:
         count = process_folder(args.input, args.output, args.mask_output,
-                               GP=args.GP, WF=args.WF, WD=args.WD, max_iter=args.max_iter)
+                               GP=args.GP, WF=wf_val, WD=wd_val, max_iter=args.max_iter)
     except (ValueError, OSError) as error:
         parser.error(str(error))
     print(f'Selesai: {count} citra. Hasil: {args.output}; mask: {args.mask_output}')

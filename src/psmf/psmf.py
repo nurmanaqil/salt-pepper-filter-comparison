@@ -188,21 +188,30 @@ def main():
     ap.add_argument("--input", default=os.path.join(root, "dataset", "citra_berderau"))
     ap.add_argument("--output", default=None)
     ap.add_argument("--mask_output", default=None)
-    ap.add_argument("--wd", "--WD", dest="WD", type=int, default=3)
-    ap.add_argument("--wf", "--WF", dest="WF", type=int, default=3)
+    ap.add_argument("--window", type=int, default=3)
+    ap.add_argument("--wd", "--WD", dest="WD", type=int, default=None)
+    ap.add_argument("--wf", "--WF", dest="WF", type=int, default=None)
     ap.add_argument("--nd", "--ND", dest="ND", type=int, default=3)
     ap.add_argument("--td", "--TD", dest="TD", type=int, default=50)
     a = ap.parse_args()
 
-    if a.WD < 3 or a.WF < 3 or a.WD % 2 == 0 or a.WF % 2 == 0:
+    if a.window < 3 or a.window % 2 == 0:
+        ap.error("--window harus bilangan bulat ganjil >= 3.")
+    wd_val = a.window if a.WD is None else a.WD
+    wf_val = a.window if a.WF is None else a.WF
+    if wd_val < 3 or wf_val < 3 or wd_val % 2 == 0 or wf_val % 2 == 0:
         ap.error("--wd dan --wf harus bilangan bulat ganjil >= 3.")
     if a.ND < 1:
         ap.error("--nd harus bilangan bulat positif.")
 
-    if a.WD == 3 and a.WF == 3 and a.ND == 3 and a.TD == 50:
+    if wd_val == 3 and wf_val == 3 and a.ND == 3 and a.TD == 50:
         tag = "psmf"
+    elif wd_val == wf_val:
+        tag = f"psmf_w{wd_val}"
+        if a.ND != 3 or a.TD != 50:
+            tag += f"_nd{a.ND}_td{a.TD}"
     else:
-        tag = f"psmf_wd{a.WD}_wf{a.WF}"
+        tag = f"psmf_wd{wd_val}_wf{wf_val}"
         if a.ND != 3 or a.TD != 50:
             tag += f"_nd{a.ND}_td{a.TD}"
     if a.output is None:
@@ -213,7 +222,7 @@ def main():
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", category=RuntimeWarning)
         n = process_folder(a.input, a.output, a.mask_output,
-                           WD=a.WD, WF=a.WF, ND=a.ND, TD=a.TD)
+                           WD=wd_val, WF=wf_val, ND=a.ND, TD=a.TD)
     if n == 0:
         print("PERINGATAN: 0 citra diproses. Cek folder input dan "
               "SKIP_NAME_KEYWORDS / IMAGE_EXTENSIONS.")
