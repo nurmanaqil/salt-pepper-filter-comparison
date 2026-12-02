@@ -1,8 +1,8 @@
-"""Generator salt-and-pepper berpasangan: persentase derau fleksibel, tiga rasio salt:pepper.
+"""Generator salt-and-pepper berpasangan: default 30% & 60%, tiga rasio salt:pepper.
 
 Jalankan dari root proyek:
     python src/generator_derau/generator_derau.py --seed 42
-    python src/generator_derau/generator_derau.py --input dataset/hasil_crop_multi --output dataset/citra_berderau_multi --seed 42 --noise-rates 10 30 50 --recursive
+    python src/generator_derau/generator_derau.py --input dataset/hasil_crop_multi --output dataset/citra_berderau_multi --seed 42 --recursive
 Dependensi: numpy dan Pillow. Input default: PNG pada dataset/hasil_crop (tanpa rekursi).
 """
 
@@ -17,6 +17,7 @@ from PIL import Image
 
 BASE = Path(__file__).resolve().parents[2]  # src/generator_derau/ -> root proyek
 RASIO_SALT = (25, 50, 75)
+DEFAULT_NOISE_RATES = (30, 60)
 EXCLUDED_SUFFIXES = ('_derau.png', '_mask_injeksi.png', '_mask_berubah.png')
 
 
@@ -65,7 +66,7 @@ def main():
     parser.add_argument('--output', type=Path, default=BASE / 'dataset' / 'citra_berderau')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--noise-rates', type=int, nargs='+', default=None,
-                        help='Daftar persentase derau (1..99), mis. --noise-rates 10 30 50')
+                        help='Daftar persentase derau (1..99), default: 30 60')
     parser.add_argument('--noise-percent', type=int, default=None,
                         help='Satu persentase derau (1..99), alias untuk --noise-rates')
     parser.add_argument('--recursive', action='store_true',
@@ -80,7 +81,7 @@ def main():
     elif args.noise_percent is not None:
         raw_rates = [args.noise_percent]
     else:
-        raw_rates = [30]
+        raw_rates = list(DEFAULT_NOISE_RATES)
 
     noise_rates = []
     for rate in raw_rates:
