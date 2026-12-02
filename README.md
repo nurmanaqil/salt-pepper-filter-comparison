@@ -31,64 +31,47 @@ Pada tahap restorasi IPSMF (`src/ipsmf/ipsmf.py`), nilai pengganti dihitung deng
 - Dampak ini dicatat di `metadata_ipsmf.csv` pada kolom `resolved_pixels`, `unresolved_pixels`, `avg_clean_neighbors_used`, dan `min_clean_neighbors_used`.
 
 ### Bagaimana Variasi *Window Size* Bekerja?
-Semua ukuran jendela harus **bilangan bulat ganjil `>= 3`** (default `3`, yaitu `3 × 3`):
+Ketiga metode (**SMF**, **PSMF**, dan **IPSMF**) sekarang memakai argumen **`--window`** yang seragam (bilangan bulat ganjil `>= 3`, default `3`, yaitu `3 × 3`):
 - **SMF (`--window`):** Ukuran jendela median lokal satu putaran.
-- **PSMF (`--wd` dan `--wf`):**
-  - `--wd`: ukuran jendela pada tahap **deteksi** impuls (*Detection Window*).
-  - `--wf`: ukuran jendela pada tahap **restorasi/filtering** (*Filtering Window*).
-- **IPSMF (`--wf` dan opsional `--wd`):**
-  - `--wf`: ukuran jendela pada tahap **restorasi** (`WF × WF`).
-  - `--wd` (opsional): jika tidak diisi, jendela deteksi berjalan **adaptif** sesuai Boo et al. (2009) (`WD=3` bila estimasi derau `RE <= 0.25`, atau `WD=5` bila `RE > 0.25`). Jika `--wd` diisi, mode deteksi beralih ke `override` non-adaptif.
+- **PSMF (`--window`, opsional override `--wd`/`--wf`):** Secara default `--window` menetapkan `WD = WF = window` (ukuran jendela deteksi dan restorasi sama). `--wd` / `--wf` tetap tersedia bila ingin diatur terpisah.
+- **IPSMF (`--window`, `--gp`, opsional `--wd`/`--wf`/`--adaptive-wd`):** Secara default `--window` menyamakan `WD = WF = window` agar adil dengan SMF dan PSMF. Gunakan `--adaptive-wd` bila ingin memakai mode `WD` adaptif Boo et al. (2009).
 
-Jika parameter non-default digunakan tanpa menentukan `--output`, program otomatis menamai folder keluaran agar tidak menimpa baseline (contoh: `hasil/smf_w5`, `hasil/psmf_wd5_wf5`, `hasil/ipsmf_gp3_wf5_wd5`).
+Jika parameter non-default digunakan tanpa menentukan `--output`, program otomatis menamai folder keluaran agar tidak menimpa baseline (contoh: `hasil/smf_w5`, `hasil/psmf_w5`, `hasil/ipsmf_w5_gp5`, `hasil/ipsmf_w3_gp3`).
 
 ---
 
 ## 3. Panduan Menjalankan Program (Step-by-Step)
 
-### Langkah 1 — Cropping 1:1 Area Tulisan Tangan
-Memotong 3 halaman IAM di `dataset/original/` menjadi crop persegi 1:1 (default `512×512` dan `1024×1024`) tanpa *resize* atau binarisasi:
+### Langkah 1 — Cropping 1:1 Area Tulisan Tangan (`> 1024`, Tanpa Header & Footer)
+Memotong 3 halaman IAM di `dataset/original/` menjadi crop persegi 1:1 ukuran default **`1920 × 1920`** (murni area tulisan tangan di antara garis pembatas formulir, tanpa header, footer, *resize*, atau binarisasi):
 
 ```powershell
-python src/crop/crop_tulisan.py --sizes 512 1024
+python src/crop/crop_tulisan.py
 ```
 
-Output tersimpan di `dataset/hasil_crop_multi/` (`size_512/`, `size_1024/`, subfolder `bukti/`, dan `metadata_crop.csv`).
+Output tersimpan di `dataset/hasil_crop_multi/` (`size_1920/`, subfolder `bukti/`, dan `metadata_crop.csv`). Gunakan `--sizes <N>` bila ingin menguji ukuran persegi lain.
 
-### Langkah 2 — Generate Derau Salt-and-Pepper
-- **Mode baseline (30%, input `dataset/hasil_crop`, output `dataset/citra_berderau`):**
-  ```powershell
-  python src/generator_derau/generator_derau.py --seed 42
-  ```
-- **Mode multi-ukuran & multi-persentase (misal 10%, 30%, 50%):**
+### Langkah 2 — Generate Derau Salt-and-Pepper (`30%` dan `60%` × `3 Rasio`)
+- **Mode default pada crop `1920 × 1920` (otomatis `30%` & `60%`, masing-masing pada 3 rasio `25_75`, `50_50`, `75_25`):**
   ```powershell
   python src/generator_derau/generator_derau.py `
     --input dataset/hasil_crop_multi `
     --output dataset/citra_berderau_multi `
-    --seed 42 --noise-rates 10 30 50 --recursive
+    --seed 42 --recursive
   ```
-  > Setiap tingkat persentase derau tetap berisi tiga rasio **salt:pepper** (`25_75`, `50_50`, `75_25`) dengan posisi acak berpasangan yang identik.
+- **Mode opsional persentase khusus (misal hanya `30%` pada baseline `dataset/hasil_crop`):**
+  ```powershell
+  python src/generator_derau/generator_derau.py --seed 42 --noise-rates 30
+  ```
+  > Setiap tingkat persentase derau tetap diuji pada tiga rasio **salt:pepper** (`25_75`, `50_50`, `75_25`) dengan posisi acak berpasangan yang identik.
 
 ### Langkah 3 — Menjalankan Filter (SMF, PSMF, IPSMF)
 
-**A. Pada input default (`dataset/citra_berderau`):**
-```powershell
-# Konfigurasi default (window=3, wd=3, wf=3, gp=5)
-python src/smf/smf.py
-python src/psmf/psmf.py
-python -m src.ipsmf.ipsmf
-
-# Contoh variasi parameter (otomatis ke folder terpisah, mis. hasil/smf_w5)
-python src/smf/smf.py --window 5
-python src/psmf/psmf.py --wd 5 --wf 5
-python -m src.ipsmf.ipsmf --gp 3 --wf 5
-python -m src.ipsmf.ipsmf --gp 5 --wf 3 --wd 5
-```
-
-**B. Pada dataset multi-ukuran & multi-derau (`dataset/citra_berderau_multi`):**
-Arahkan `--input`, `--output`, dan `--mask_output` ke folder eksperimen agar struktur `size_<N>/noise_<P>/<rasio>/` tetap terjaga:
+**A. Pada dataset eksperimen (`dataset/citra_berderau_multi`, `1920 × 1920`, derau `30%` & `60%` × `3 rasio`):**
+Gunakan `--window` yang sama untuk ketiga metode dan atur `--gp` pada IPSMF:
 
 ```powershell
+# Contoh window=3 dan GP=5 (default)
 python src/smf/smf.py `
   --input dataset/citra_berderau_multi `
   --output hasil_multi/smf_w3 `
@@ -97,18 +80,38 @@ python src/smf/smf.py `
 
 python src/psmf/psmf.py `
   --input dataset/citra_berderau_multi `
-  --output hasil_multi/psmf_wd3_wf3 `
-  --mask_output mask_deteksi_multi/psmf_wd3_wf3 `
-  --wd 3 --wf 3
+  --output hasil_multi/psmf_w3 `
+  --mask_output mask_deteksi_multi/psmf_w3 `
+  --window 3
 
 python -m src.ipsmf.ipsmf `
   --input dataset/citra_berderau_multi `
-  --output hasil_multi/ipsmf_gp5_wf3 `
-  --mask_output mask_deteksi_multi/ipsmf_gp5_wf3 `
-  --gp 5 --wf 3
+  --output hasil_multi/ipsmf_w3_gp5 `
+  --mask_output mask_deteksi_multi/ipsmf_w3_gp5 `
+  --window 3 --gp 5
+
+# Contoh eksperimen mengubah threshold Good Pixels (GP=3) atau window=5
+python -m src.ipsmf.ipsmf `
+  --input dataset/citra_berderau_multi `
+  --output hasil_multi/ipsmf_w3_gp3 `
+  --mask_output mask_deteksi_multi/ipsmf_w3_gp3 `
+  --window 3 --gp 3
 ```
 
-### Langkah 4 — Evaluasi Metrik (MSE, PSNR, SSIM)
+**B. Pada input default (`dataset/citra_berderau`):**
+```powershell
+python src/smf/smf.py --window 3
+python src/psmf/psmf.py --window 3
+python -m src.ipsmf.ipsmf --window 3 --gp 5
+
+# Variasi window atau GP (otomatis ke subfolder baru, mis. hasil/smf_w5, hasil/ipsmf_w3_gp3)
+python src/smf/smf.py --window 5
+python src/psmf/psmf.py --window 5
+python -m src.ipsmf.ipsmf --window 5 --gp 5
+python -m src.ipsmf.ipsmf --window 3 --gp 3
+```
+
+### Langkah 4 — Evaluasi Metrik (PSNR, SSIM, dan MSE)
 - **Evaluasi satu pasangan citra:**
   ```powershell
   python -B evaluasi/evaluasi.py `
@@ -116,17 +119,17 @@ python -m src.ipsmf.ipsmf `
     --noisy dataset/citra_berderau/50_50/e01-014_x700_y1050_512x512_seed42_derau.png `
     --restored hasil/psmf/50_50/e01-014_x700_y1050_512x512_seed42_derau.png
   ```
-- **Evaluasi batch seluruh kombinasi ke CSV:**
+- **Evaluasi batch seluruh kombinasi ke CSV (PSNR, SSIM, MSE):**
   ```powershell
-  # Rekap baseline (folder hasil/)
-  python -B evaluasi/batch_evaluasi.py --output evaluasi/rekap_evaluasi.csv
-
-  # Rekap eksperimen multi-ukuran & multi-derau (folder hasil_multi/)
+  # Rekap eksperimen multi-persentase (folder hasil_multi/)
   python -B evaluasi/batch_evaluasi.py `
     --clean-dir dataset/hasil_crop_multi `
     --noisy-dir dataset/citra_berderau_multi `
     --results-root hasil_multi `
     --output evaluasi/rekap_multi.csv
+
+  # Rekap baseline (folder hasil/)
+  python -B evaluasi/batch_evaluasi.py --output evaluasi/rekap_evaluasi.csv
   ```
   Tambahkan `--overwrite` jika ingin menimpa file CSV yang sudah ada.
 
