@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from src.psmf.psmf import _windows, _local_median, _masked_median
+from src.common import _windows, _masked_median, detect_impulses as _detect_impulses
 
 BASE = Path(__file__).resolve().parents[2]  # src/ipsmf/ipsmf.py -> root proyek
 MAX_RECOVERY_ITER = 100
@@ -23,33 +23,8 @@ def _validate_image(image):
 
 
 def detect_impulses(image, WD=None):
-    """Estimasi RE (TI=40), lalu deteksi progresif ND=3; return mask, parameter.
-
-    Jika WD=None (default), ukuran jendela deteksi dipilih adaptif sesuai
-    Boo et al. (2009): WD=3 bila RE<=0.25 atau WD=5 selebihnya. Jika WD diisi
-    bilangan ganjil >= 3, mode override non-adaptif digunakan.
-    """
-    _validate_image(image)
-    work = image.astype(np.float32)
-    RE = float(np.mean(np.abs(work - _local_median(work, 3)) >= 40))
-    if WD is None:
-        wd_val = 3 if RE <= 0.25 else 5
-        wd_mode = 'adaptive'
-    else:
-        if isinstance(WD, bool) or not isinstance(WD, int) or WD < 3 or WD % 2 == 0:
-            raise ValueError('WD override wajib bilangan bulat ganjil >= 3.')
-        wd_val = WD
-        wd_mode = 'override'
-    TD = 65 - 50 * RE
-    ND = 3
-    mask = np.zeros(image.shape, dtype=bool)
-    for _ in range(ND):
-        med = _local_median(work, wd_val)
-        # Persamaan deteksi mengganti hanya piksel yang BARU ditandai.
-        new_flag = (~mask) & (np.abs(work - med) >= TD)
-        work = np.where(new_flag, med, work)
-        mask |= new_flag
-    return mask, {'RE': RE, 'WD': wd_val, 'wd_mode': wd_mode, 'TD': TD, 'ND': ND}
+    """Pakai detektor yang sama dengan PSMF; return mask dan parameter aktual."""
+    return _detect_impulses(image, WD=WD, return_info=True)
 
 
 def restore_image(image, mask, WF=3, GP=5, max_iter=MAX_RECOVERY_ITER):
@@ -161,7 +136,7 @@ def process_folder(input_dir, output_dir, mask_dir, **params):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'citra_berderau')
+    parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'noisy')
     parser.add_argument('--output', type=Path, default=None)
     parser.add_argument('--mask_output', type=Path, default=None)
     parser.add_argument('--window', type=int, default=3)
@@ -169,7 +144,7 @@ def main():
     parser.add_argument('--wf', '--WF', dest='WF', type=int, default=None)
     parser.add_argument('--wd', '--WD', dest='WD', type=int, default=None)
     parser.add_argument('--adaptive-wd', action='store_true',
-                        help='Gunakan WD adaptif Boo et al. (2009) alih-alih menyamakan WD=--window')
+                        help='Gunakan WD adaptif (default); jangan digabung dengan --wd.')
     parser.add_argument('--max_iter', type=int, default=MAX_RECOVERY_ITER)
     args = parser.parse_args()
     if args.window < 3 or args.window % 2 == 0:
@@ -177,7 +152,7 @@ def main():
     if args.adaptive_wd and args.WD is not None:
         parser.error('Gunakan salah satu antara --wd atau --adaptive-wd.')
     wf_val = args.window if args.WF is None else args.WF
-    wd_val = None if args.adaptive_wd else (args.window if args.WD is None else args.WD)
+    wd_val = args.WD
     if wf_val < 3 or wf_val % 2 == 0:
         parser.error('--wf wajib bilangan bulat ganjil >= 3.')
     max_neighbors = wf_val * wf_val - 1
@@ -188,21 +163,13 @@ def main():
     if args.max_iter < 1:
         parser.error('--max_iter harus positif.')
 
-    if args.GP == 5 and wf_val == 3 and wd_val == 3 and args.max_iter == MAX_RECOVERY_ITER:
-        tag = 'ipsmf'
-    elif wd_val == wf_val:
-        tag = f'ipsmf_w{wf_val}_gp{args.GP}'
-        if args.max_iter != MAX_RECOVERY_ITER:
-            tag += f'_iter{args.max_iter}'
-    else:
-        tag = f'ipsmf_gp{args.GP}_wf{wf_val}'
-        tag += f'_wd{wd_val}' if wd_val is not None else '_adaptive'
-        if args.max_iter != MAX_RECOVERY_ITER:
-            tag += f'_iter{args.max_iter}'
+    tag = f'ipsmf_shared_gp{args.GP}_wf{wf_val}_wd{wd_val if wd_val is not None else "adaptive"}'
+    if args.max_iter != MAX_RECOVERY_ITER:
+        tag += f'_iter{args.max_iter}'
     if args.output is None:
-        args.output = BASE / 'hasil' / tag
+        args.output = BASE / 'experiments' / 'shared_detector_v1' / tag / 'restored'
     if args.mask_output is None:
-        args.mask_output = BASE / 'mask_deteksi' / tag
+        args.mask_output = BASE / 'experiments' / 'shared_detector_v1' / tag / 'mask_deteksi'
 
     try:
         count = process_folder(args.input, args.output, args.mask_output,

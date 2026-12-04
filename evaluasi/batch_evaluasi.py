@@ -1,8 +1,7 @@
-"""Batch evaluator untuk seluruh kombinasi hasil filter (size x noise x rasio x metode x parameter).
+"""Evaluasi run lengkap pada experiments/shared_detector_v1.
 
-Jalankan dari root proyek:
-    python -B evaluasi/batch_evaluasi.py
-    python -B evaluasi/batch_evaluasi.py --clean-dir dataset/hasil_crop_multi --noisy-dir dataset/citra_berderau_multi --results-root hasil_multi --output evaluasi/rekap_multi.csv
+Jalankan: python -B -m evaluasi.batch_evaluasi
+Input hasil wajib tersusun sebagai <nama_run>/restored.
 """
 
 import argparse
@@ -86,7 +85,7 @@ def run_batch(clean_dir, noisy_dir, results_root, output_csv, overwrite=False):
         raise FileExistsError(f'File output sudah ada ({output_csv}); gunakan --overwrite atau path baru.')
 
     clean_index = _build_clean_index(clean_dir)
-    run_dirs = sorted(p for p in results_root.iterdir() if p.is_dir())
+    run_dirs = sorted(p for p in results_root.iterdir() if p.is_dir() and p.name != 'evaluasi')
     if not run_dirs:
         raise ValueError(f'Tidak ada subfolder run pada {results_root}')
 
@@ -94,9 +93,16 @@ def run_batch(clean_dir, noisy_dir, results_root, output_csv, overwrite=False):
     for run_dir in run_dirs:
         run_name = run_dir.name
         metode, parameter = _parse_run_folder(run_name)
-        restored_files = sorted(run_dir.rglob('*_derau.png'))
+        restored_dir = run_dir / 'restored'
+        if not restored_dir.is_dir():
+            raise ValueError(f'Folder restored tidak ditemukan: {run_dir}')
+        restored_files = sorted(restored_dir.rglob('*_derau.png'))
+        expected = {p.relative_to(noisy_dir) for p in noisy_dir.rglob('*_derau.png')}
+        actual = {p.relative_to(restored_dir) for p in restored_files}
+        if actual != expected:
+            raise ValueError(f'Run {run_name} tidak lengkap: hilang={len(expected-actual)}, ekstra={len(actual-expected)}')
         for restored_path in restored_files:
-            rel = restored_path.relative_to(run_dir)
+            rel = restored_path.relative_to(restored_dir)
             noisy_path = noisy_dir / rel
             if not noisy_path.is_file():
                 raise FileNotFoundError(
@@ -144,10 +150,10 @@ def run_batch(clean_dir, noisy_dir, results_root, output_csv, overwrite=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--clean-dir', type=Path, default=BASE / 'dataset' / 'hasil_crop')
-    parser.add_argument('--noisy-dir', type=Path, default=BASE / 'dataset' / 'citra_berderau')
-    parser.add_argument('--results-root', type=Path, default=BASE / 'hasil')
-    parser.add_argument('--output', type=Path, default=BASE / 'evaluasi' / 'rekap_evaluasi.csv')
+    parser.add_argument('--clean-dir', type=Path, default=BASE / 'dataset' / 'clean')
+    parser.add_argument('--noisy-dir', type=Path, default=BASE / 'dataset' / 'noisy')
+    parser.add_argument('--results-root', type=Path, default=BASE / 'experiments' / 'shared_detector_v1')
+    parser.add_argument('--output', type=Path, default=BASE / 'experiments' / 'shared_detector_v1' / 'evaluasi' / 'rekap.csv')
     parser.add_argument('--overwrite', action='store_true')
     args = parser.parse_args(argv)
 

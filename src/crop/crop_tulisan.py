@@ -137,9 +137,13 @@ def _save_evidence_image(source_arr, x, y, size, page_id, out_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'original')
-    parser.add_argument('--output', type=Path, default=BASE / 'dataset' / 'hasil_crop_multi')
+    parser.add_argument('--output', type=Path, default=BASE / 'dataset' / 'clean')
     parser.add_argument('--sizes', type=int, nargs='+', default=[1920])
+    parser.add_argument('--count', type=int, default=None, help='Jumlah halaman valid yang dipilih berurutan.')
+    parser.add_argument('--exclude-pages', nargs='*', default=[], help='ID halaman yang tidak dipakai.')
     args = parser.parse_args()
+    if args.count is not None and args.count < 1:
+        parser.error('--count harus positif.')
 
     if not args.input.is_dir():
         parser.error(f'Folder input tidak ditemukan: {args.input}')
@@ -159,16 +163,29 @@ def main():
     # Validasi dan hitung seluruh bounding box sebelum menulis keluaran apa pun.
     prepared = []
     for path in files:
+        if path.stem in args.exclude_pages:
+            continue
         with Image.open(path) as image:
             if image.mode != 'L':
                 parser.error(f'{path.name}: wajib grayscale 8-bit mode L (ditemukan {image.mode}).')
             arr = np.array(image)
-        bbox, safe_bounds = detect_handwriting_bbox(arr)
-        crops_for_file = []
-        for sz in sizes:
-            x, y = compute_square_crop(bbox, safe_bounds, sz)
-            crops_for_file.append((sz, x, y))
+        try:
+            bbox, safe_bounds = detect_handwriting_bbox(arr)
+            crops_for_file = []
+            for sz in sizes:
+                x, y = compute_square_crop(bbox, safe_bounds, sz)
+                crops_for_file.append((sz, x, y))
+        except ValueError as error:
+            if args.count is None:
+                raise
+            print(f'Dilewati {path.name}: {error}')
+            continue
         prepared.append((path, arr, bbox, crops_for_file))
+        if args.count is not None and len(prepared) == args.count:
+            break
+
+    if not prepared or (args.count is not None and len(prepared) != args.count):
+        parser.error(f'Halaman valid tidak cukup: ditemukan {len(prepared)}, target {args.count}.')
 
     args.output.mkdir(parents=True, exist_ok=False)
     records = []

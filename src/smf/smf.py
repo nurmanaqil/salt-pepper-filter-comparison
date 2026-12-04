@@ -25,18 +25,18 @@ def smf_filter(image, window=3):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=ROOT / 'dataset' / 'citra_berderau')
+    parser.add_argument('--input', type=Path, default=ROOT / 'dataset' / 'noisy')
     parser.add_argument('--output', type=Path, default=None)
     parser.add_argument('--mask_output', type=Path, default=None)
     parser.add_argument('--window', type=int, default=3)
     args = parser.parse_args()
     if args.window < 3 or args.window % 2 == 0:
         parser.error('--window wajib bilangan bulat ganjil >= 3.')
-    tag = 'smf' if args.window == 3 else f'smf_w{args.window}'
+    tag = f'smf_w{args.window}'
     if args.output is None:
-        args.output = ROOT / 'hasil' / tag
+        args.output = ROOT / 'experiments' / 'shared_detector_v1' / tag / 'restored'
     if args.mask_output is None:
-        args.mask_output = ROOT / 'mask_deteksi' / tag
+        args.mask_output = ROOT / 'experiments' / 'shared_detector_v1' / tag / 'mask_perubahan'
     if not args.input.is_dir():
         parser.error('Folder input tidak ditemukan.')
     # Hanya citra derau generator; mask dan gambar bukti tidak ikut difilter.
@@ -78,13 +78,13 @@ def main():
     explanation = (
         '# Hasil SMF\n\nSMF standar mengganti setiap piksel dengan median lokal '
         f'{args.window} x {args.window}, satu putaran dengan padding reflect.\n\n'
-        'SMF tidak memiliki tahap deteksi derau. Folder mask_deteksi/smf '
+        'SMF tidak memiliki tahap deteksi derau. Folder mask_perubahan '
         'menyimpan MASK PERUBAHAN AKIBAT FILTER: putih (255) jika hasil berbeda '
         'dari input berderau, hitam (0) jika sama. Ini bukan prediksi piksel '
         'rusak, bukan mask injeksi, dan bukan mask perubahan aktual generator. '
         'Jangan memakai mask ini sebagai detektor SMF untuk menghitung '
         'akurasi deteksi atau membandingkan detektor PSMF/IPSMF.\n\n'
-        'PNG di folder hasil/smf adalah hasil pemulihan SMF, bukan hasil '
+        'PNG pada folder restored adalah hasil pemulihan SMF, bukan hasil '
         'deteksi. '
         'Subfolder mempertahankan rasio salt:pepper input.\n'
     )

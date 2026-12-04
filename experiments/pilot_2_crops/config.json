@@ -1,0 +1,27 @@
+{
+  "crop_ids": [
+    "e01-022_x281_y661_1920x1920",
+    "e01-025_x320_y702_1920x1920"
+  ],
+  "inputs": 12,
+  "WF": 3,
+  "GP": [
+    3,
+    5
+  ],
+  "detector": "shared adaptive",
+  "status": "filters_complete_all_inputs_evaluated",
+  "note": "SMF/PSMF disalin dari run lengkap, tidak dihitung ulang.",
+  "evaluated_inputs": 12,
+  "evaluated_results": 48,
+  "noise_percent": [
+    30,
+    60
+  ],
+  "rasio_salt_pepper": [
+    "25:75",
+    "50:50",
+    "75:25"
+  ],
+  "seed": 42
+}

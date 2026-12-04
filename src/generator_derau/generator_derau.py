@@ -2,8 +2,8 @@
 
 Jalankan dari root proyek:
     python src/generator_derau/generator_derau.py --seed 42
-    python src/generator_derau/generator_derau.py --input dataset/hasil_crop_multi --output dataset/citra_berderau_multi --seed 42 --recursive
-Dependensi: numpy dan Pillow. Input default: PNG pada dataset/hasil_crop (tanpa rekursi).
+    python src/generator_derau/generator_derau.py --input dataset/clean --output dataset/noisy --seed 42 --recursive
+Dependensi: numpy dan Pillow. Input default: PNG rekursif pada dataset/clean.
 """
 
 import argparse
@@ -62,14 +62,14 @@ def _collect_inputs(input_dir, recursive):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'hasil_crop')
-    parser.add_argument('--output', type=Path, default=BASE / 'dataset' / 'citra_berderau')
+    parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'clean')
+    parser.add_argument('--output', type=Path, default=BASE / 'dataset' / 'noisy')
     parser.add_argument('--seed', type=int, default=42)
     parser.add_argument('--noise-rates', type=int, nargs='+', default=None,
                         help='Daftar persentase derau (1..99), default: 30 60')
     parser.add_argument('--noise-percent', type=int, default=None,
                         help='Satu persentase derau (1..99), alias untuk --noise-rates')
-    parser.add_argument('--recursive', action='store_true',
+    parser.add_argument('--recursive', action=argparse.BooleanOptionalAction, default=True,
                         help='Pindai PNG secara rekursif (mengabaikan folder bukti)')
     args = parser.parse_args()
     if args.seed < 0:
