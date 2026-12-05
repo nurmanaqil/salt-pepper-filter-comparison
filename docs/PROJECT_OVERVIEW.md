@@ -1,29 +1,20 @@
-# Struktur dan batas implementasi
+# Status proyek: Python standar
 
-Diperbarui 4 Desember 2026. README utama adalah acuan perintah dan path.
+Lihat README.md untuk perintah dan definisi metode terbaru.
 
-## Alur data
-
-Original -> crop clean -> generator noisy -> filter -> restored -> evaluator. Metadata crop/derau tetap bersama data terkait. Path relatif dalam metadata aktif tetap valid. Path dalam arsip adalah historis, bukan konfigurasi aktif.
-
-## Modul bersama
-
-src/common.py berisi _windows, _local_median, _masked_median dan detect_impulses. PSMF mengimpor ulang helper untuk kompatibilitas pemanggil lama. IPSMF langsung mengimpor common; tidak mengambil mask keluaran PSMF atau generator.
-
-## Mask
-
-Mask generator menunjukkan injeksi/perubahan. SMF menunjukkan output != noisy (mask_perubahan). PSMF/IPSMF menunjukkan prediksi kerusakan sebelum restorasi (mask_deteksi), bukan mask piksel tertunda setelah restorasi.
-
-## Reproduksi
-
-config.json adalah catatan rencana, bukan konfigurasi otomatis CLI. Metadata tiap run adalah bukti parameter aktual. Hasil sebelum koreksi algoritme ada di archive, terpisah dari shared_detector_v1. Sepuluh crop baru menggunakan seed42; tidak ada klaim generalisasi lintas penulis atau signifikansi statistik.
-
-## Batas implementasi
-
-Penghentian saat macet atau 100 iterasi merupakan pengaman implementasi. Hasil dengan sisa bersifat parsial. Padding reflect menghitung posisi, bukan selalu piksel sumber unik; float32 dan np.rint perlu dilaporkan. GP lebih besar tidak menjamin mean lebih akurat. Evaluator memeriksa kelengkapan tiap run terhadap noisy, tetapi belum memastikan semua run wajib ada atau menggabungkan status pemulihan ke CSV.
-
-Referensi metode: PSMF Wang–Zhang 1999 DOI 10.1109/82.749102; IPSMF Boo dkk. 2009 DOI 10.1109/ICFCC.2009.87. Dokumen historis tidak boleh dipakai sebagai petunjuk kode terbaru.
-
-## Dataset aktif dan status
-
-Lokasi input aktif: dataset/clean dan dataset/noisy. Folder lama dataset/eksperimen_1920 dan archive tidak dibaca secara default. Filter dan evaluasi untuk dataset baru berstatus not_run; config.json adalah satu-satunya file pada folder eksperimen aktif.
+- Dataset aktif: dataset/clean (10 crop), dataset/noisy (60 kondisi dan 120 mask).
+- Pipeline aktif: python -S -B -m evaluasi.run_experiment --crop-id <id>.
+- Satu crop: enam kondisi, empat konfigurasi, 24 hasil dengan PSNR/SSIM.
+- Semua crop: --all-crops, total 240 hasil.
+- Tidak ada dependensi eksternal pada kode aktif; PNG ditangani src/image_io.py.
+- Hasil sebelum migrasi dipisahkan ke bin/legacy_outputs, bukan hasil versi baru.
+- Dataset lama tetap memiliki provenance generator NumPy. Generator baru memakai
+  random.Random; hasil seed tidak identik. Baca README sebelum membuat data baru.
+- Eksperimen lengkap selesai: 10 crop, 60 input, 240 hasil dan 240 mask filter lokal.
+- Git menyertakan kode, tes, dokumentasi, rekap/tabel, dan dua kolase e01-050.
+- Dataset, citra restorasi/mask, additional, log dan checkpoint tidak ditambahkan.
+- Tes memakai temporary directory dan fixture kecil, tanpa dataset asli.
+- Rekap gabungan: experiments/standard/rekap_semua.csv; tabel: experiments/laporan_final.
+- Path citra dalam CSV adalah lokasi absolut perangkat asal; laporan/kolase ulang
+  memerlukan data lokal dan penyesuaian path pada perangkat lain.
+- Seluruh 60 hasil GP5 berhenti no_progress; hasil parsial tetap disertakan dalam evaluasi.

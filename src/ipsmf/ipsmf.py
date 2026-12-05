@@ -1,182 +1,36 @@
-"""IPSMF menurut Boo, Ibrahim & Toh (2009), DOI 10.1109/ICFCC.2009.87.
+"""IPSMF eksperimen: minimum GP dan pengganti (median+mean)/2.
 
-Jalankan dari root proyek: python -m src.ipsmf.ipsmf
-Input hanya citra berderau; mask injeksi dan citra acuan tidak dipakai.
+Rujukan: Boo, Ibrahim & Toh (2009), DOI 10.1109/ICFCC.2009.87.
+Detektor bersama, GP bervariasi, dan jendela restorasi tetap adalah konfigurasi
+proyek; bukan klaim reproduksi persis seluruh parameter paper.
 """
-
-import argparse
-import csv
-from pathlib import Path
-
-import numpy as np
-from PIL import Image
-
-from src.common import _windows, _masked_median, detect_impulses as _detect_impulses
-
-BASE = Path(__file__).resolve().parents[2]  # src/ipsmf/ipsmf.py -> root proyek
+from src.common import detect_impulses as _detect_impulses, restore_progressive
 MAX_RECOVERY_ITER = 100
 
 
-def _validate_image(image):
-    if not isinstance(image, np.ndarray) or image.ndim != 2 or image.dtype != np.uint8 or not image.size:
-        raise ValueError('Input harus array grayscale uint8 dua dimensi yang tidak kosong.')
-
-
 def detect_impulses(image, WD=None):
-    """Pakai detektor yang sama dengan PSMF; return mask dan parameter aktual."""
     return _detect_impulses(image, WD=WD, return_info=True)
 
 
 def restore_image(image, mask, WF=3, GP=5, max_iter=MAX_RECOVERY_ITER):
-    """Median-mean tetangga bersih, minimum GP; pembaruan serentak per iterasi.
-
-    Return citra dan laporan. Tidak memperbesar jendela jika macet: piksel
-    yang belum pulih dipertahankan dan jumlahnya dilaporkan secara eksplisit.
-    Juga mencatat statistik jumlah tetangga bersih untuk analisis stabilitas mean.
-    """
-    _validate_image(image)
-    if mask.shape != image.shape or mask.dtype != bool:
-        raise ValueError('Mask wajib bool dengan ukuran sama seperti citra.')
-    if isinstance(WF, bool) or not isinstance(WF, int) or WF < 3 or WF % 2 == 0:
-        raise ValueError('WF wajib bilangan bulat ganjil >= 3.')
-    max_neighbors = WF * WF - 1
-    if (isinstance(GP, bool) or not isinstance(GP, int) or not 1 <= GP <= max_neighbors
-            or isinstance(max_iter, bool) or not isinstance(max_iter, int) or max_iter < 1):
-        raise ValueError(
-            f'IPSMF memakai WF ganjil >= 3, GP integer 1..{max_neighbors}, max_iter integer positif.'
-        )
-    out = image.astype(np.float32)
-    remaining = mask.copy()
-    iterations = 0
-    stop_reason = 'complete'
-    resolved_pixels = 0
-    total_neighbors_used = 0
-    min_neighbors_used = None
-    while remaining.any():
-        if iterations >= max_iter:
-            stop_reason = 'max_iter'
-            break
-        clean = ~remaining
-        med, cnt = _masked_median(out, clean, WF)
-        val = _windows(out, WF)
-        cln = _windows(clean, WF)
-        mean = np.divide(np.where(cln, val, 0).sum(axis=(-2, -1)), cnt,
-                         out=np.zeros_like(out), where=cnt > 0)
-        fixable = remaining & (cnt >= GP)
-        if not fixable.any():
-            stop_reason = 'no_progress'
-            break
-        used_cnt = cnt[fixable]
-        resolved_pixels += int(used_cnt.size)
-        total_neighbors_used += int(used_cnt.sum())
-        batch_min = int(used_cnt.min())
-        min_neighbors_used = batch_min if min_neighbors_used is None else min(min_neighbors_used, batch_min)
-        out = np.where(fixable, (med + mean) / 2, out)
-        remaining &= ~fixable
-        iterations += 1
-    avg_neighbors = (total_neighbors_used / resolved_pixels) if resolved_pixels else None
-    return np.clip(np.rint(out), 0, 255).astype(np.uint8), {
-        'recovery_iterations': iterations,
-        'resolved_pixels': resolved_pixels,
-        'unresolved_pixels': int(remaining.sum()),
-        'avg_clean_neighbors_used': avg_neighbors,
-        'min_clean_neighbors_used': min_neighbors_used,
-        'stop_reason': stop_reason,
-    }
+    return restore_progressive(image, mask, WF=WF, GP=GP, combine_mean=True, max_iter=max_iter)
 
 
-def ipsmf_filter(image, GP=5, WF=3, WD=None, max_iter=MAX_RECOVERY_ITER, return_info=False):
-    """Return (hasil uint8, mask bool), opsional ditambah laporan parameter."""
-    mask, info = detect_impulses(image, WD=WD)
+def ipsmf_filter(image, GP=5, WF=3, WD=None, ND=3, TD=None, max_iter=MAX_RECOVERY_ITER, return_info=False):
+    mask, detection = _detect_impulses(image, WD=WD, ND=ND, TD=TD, return_info=True)
     restored, recovery = restore_image(image, mask, WF=WF, GP=GP, max_iter=max_iter)
-    if return_info:
-        return restored, mask, {**info, 'WF': WF, 'GP': GP,
-                                'detected_pixels': int(mask.sum()), **recovery}
-    return restored, mask
+    info = dict(**detection, WF=WF, GP=GP, detected_pixels=sum(mask), **recovery)
+    return (restored,mask,info) if return_info else (restored,mask)
 
 
 def process_folder(input_dir, output_dir, mask_dir, **params):
-    input_dir, output_dir, mask_dir = map(Path, (input_dir, output_dir, mask_dir))
-    # Cocok dengan generator: hanya *_derau.png, bukan mask atau gambar bukti.
-    files = sorted(input_dir.rglob('*_derau.png'))
-    if not files:
-        raise ValueError(f'Tidak ada *_derau.png pada {input_dir}')
-    if output_dir.exists() or mask_dir.exists():
-        raise ValueError('Folder output/mask sudah ada; pilih folder baru agar hasil tidak tertimpa.')
-    a, b = output_dir.resolve(), mask_dir.resolve()
-    source = input_dir.resolve()
-    if a == b or a in b.parents or b in a.parents or source == a or source == b or source in a.parents or source in b.parents:
-        raise ValueError('Folder output dan mask harus terpisah dan di luar folder input.')
-    # Validasi semua input sebelum membuat hasil.
-    for path in files:
-        with Image.open(path) as img:
-            if img.mode != 'L':
-                raise ValueError(f'{path}: wajib grayscale 8-bit mode L.')
-    records = []
-    for path in files:
-        with Image.open(path) as img:
-            image = np.array(img)
-        restored, mask, info = ipsmf_filter(image, return_info=True, **params)
-        relative = path.relative_to(input_dir)
-        target = output_dir / relative
-        mask_target = mask_dir / relative.parent / (path.stem + '_mask_deteksi.png')
-        target.parent.mkdir(parents=True, exist_ok=True)
-        mask_target.parent.mkdir(parents=True, exist_ok=True)
-        Image.fromarray(restored).save(target)
-        Image.fromarray(mask.astype(np.uint8) * 255).save(mask_target)
-        records.append({'citra_berderau': relative.as_posix(), **info})
-        print(f'{relative}: deteksi={info["detected_pixels"]}, '
-              f'sisa={info["unresolved_pixels"]}, status={info["stop_reason"]}')
-    with (output_dir / 'metadata_ipsmf.csv').open('w', encoding='utf-8-sig', newline='') as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(records[0]))
-        writer.writeheader()
-        writer.writerows(records)
-    return len(records)
+    from src.filter_cli import process_folder as process
+    return process('ipsmf', input_dir, output_dir, mask_dir, **params)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--input', type=Path, default=BASE / 'dataset' / 'noisy')
-    parser.add_argument('--output', type=Path, default=None)
-    parser.add_argument('--mask_output', type=Path, default=None)
-    parser.add_argument('--window', type=int, default=3)
-    parser.add_argument('--gp', '--GP', dest='GP', type=int, default=5)
-    parser.add_argument('--wf', '--WF', dest='WF', type=int, default=None)
-    parser.add_argument('--wd', '--WD', dest='WD', type=int, default=None)
-    parser.add_argument('--adaptive-wd', action='store_true',
-                        help='Gunakan WD adaptif (default); jangan digabung dengan --wd.')
-    parser.add_argument('--max_iter', type=int, default=MAX_RECOVERY_ITER)
-    args = parser.parse_args()
-    if args.window < 3 or args.window % 2 == 0:
-        parser.error('--window wajib bilangan bulat ganjil >= 3.')
-    if args.adaptive_wd and args.WD is not None:
-        parser.error('Gunakan salah satu antara --wd atau --adaptive-wd.')
-    wf_val = args.window if args.WF is None else args.WF
-    wd_val = args.WD
-    if wf_val < 3 or wf_val % 2 == 0:
-        parser.error('--wf wajib bilangan bulat ganjil >= 3.')
-    max_neighbors = wf_val * wf_val - 1
-    if not 1 <= args.GP <= max_neighbors:
-        parser.error(f'--gp wajib berada di rentang 1..{max_neighbors} untuk WF={wf_val}.')
-    if wd_val is not None and (wd_val < 3 or wd_val % 2 == 0):
-        parser.error('--wd wajib bilangan bulat ganjil >= 3.')
-    if args.max_iter < 1:
-        parser.error('--max_iter harus positif.')
-
-    tag = f'ipsmf_shared_gp{args.GP}_wf{wf_val}_wd{wd_val if wd_val is not None else "adaptive"}'
-    if args.max_iter != MAX_RECOVERY_ITER:
-        tag += f'_iter{args.max_iter}'
-    if args.output is None:
-        args.output = BASE / 'experiments' / 'shared_detector_v1' / tag / 'restored'
-    if args.mask_output is None:
-        args.mask_output = BASE / 'experiments' / 'shared_detector_v1' / tag / 'mask_deteksi'
-
-    try:
-        count = process_folder(args.input, args.output, args.mask_output,
-                               GP=args.GP, WF=wf_val, WD=wd_val, max_iter=args.max_iter)
-    except (ValueError, OSError) as error:
-        parser.error(str(error))
-    print(f'Selesai: {count} citra. Hasil: {args.output}; mask: {args.mask_output}')
+    from src.filter_cli import main as run
+    run('ipsmf')
 
 
 if __name__ == '__main__':

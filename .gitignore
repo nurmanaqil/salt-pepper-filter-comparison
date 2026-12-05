@@ -2,3 +2,22 @@ __pycache__/
 *.py[cod]
 archive/local_cache/
 /bin/
+
+# Data dan tool tambahan lokal; tidak ditambahkan pada commit baru.
+/dataset/
+/additional/
+
+# Simpan hanya rekap numerik dan tabel pilihan dari eksperimen.
+/experiments/*
+!/experiments/standard/
+/experiments/standard/*
+!/experiments/standard/rekap_semua.csv
+!/experiments/laporan_final/
+/experiments/laporan_final/*
+!/experiments/laporan_final/HASIL_EVALUASI.md
+!/experiments/laporan_final/ringkasan_mean_sd.csv
+!/experiments/laporan_final/tabel_psnr.csv
+!/experiments/laporan_final/tabel_psnr.svg
+!/experiments/laporan_final/tabel_ssim.csv
+!/experiments/laporan_final/tabel_ssim.svg
+!/experiments/laporan_final/validasi.json

@@ -1,4 +1,4 @@
-"""Evaluasi run lengkap pada experiments/shared_detector_v1.
+"""Evaluasi run lengkap pada experiments/standard/<crop_id>.
 
 Jalankan: python -B -m evaluasi.batch_evaluasi
 Input hasil wajib tersusun sebagai <nama_run>/restored.
@@ -74,7 +74,7 @@ def _format_csv_val(val):
     return val
 
 
-def run_batch(clean_dir, noisy_dir, results_root, output_csv, overwrite=False):
+def run_batch(clean_dir, noisy_dir, results_root, output_csv, overwrite=False, crop_id=None):
     if not clean_dir.is_dir():
         raise FileNotFoundError(f'Folder clean tidak ditemukan: {clean_dir}')
     if not noisy_dir.is_dir():
@@ -97,7 +97,9 @@ def run_batch(clean_dir, noisy_dir, results_root, output_csv, overwrite=False):
         if not restored_dir.is_dir():
             raise ValueError(f'Folder restored tidak ditemukan: {run_dir}')
         restored_files = sorted(restored_dir.rglob('*_derau.png'))
-        expected = {p.relative_to(noisy_dir) for p in noisy_dir.rglob('*_derau.png')}
+        expected = {p.relative_to(noisy_dir) for p in noisy_dir.rglob('*_derau.png')
+                    if crop_id is None or SEED_RE.fullmatch(p.stem)
+                    and SEED_RE.fullmatch(p.stem).group('crop_id') == crop_id}
         actual = {p.relative_to(restored_dir) for p in restored_files}
         if actual != expected:
             raise ValueError(f'Run {run_name} tidak lengkap: hilang={len(expected-actual)}, ekstra={len(actual-expected)}')
@@ -152,13 +154,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--clean-dir', type=Path, default=BASE / 'dataset' / 'clean')
     parser.add_argument('--noisy-dir', type=Path, default=BASE / 'dataset' / 'noisy')
-    parser.add_argument('--results-root', type=Path, default=BASE / 'experiments' / 'shared_detector_v1')
-    parser.add_argument('--output', type=Path, default=BASE / 'experiments' / 'shared_detector_v1' / 'evaluasi' / 'rekap.csv')
+    parser.add_argument('--results-root', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--overwrite', action='store_true')
+    parser.add_argument('--crop-id', help='Batasi pasangan ke satu crop saat input berisi seluruh dataset.')
     args = parser.parse_args(argv)
 
     try:
-        count = run_batch(args.clean_dir, args.noisy_dir, args.results_root, args.output, args.overwrite)
+        count = run_batch(args.clean_dir, args.noisy_dir, args.results_root, args.output, args.overwrite, args.crop_id)
     except (OSError, ValueError, FileExistsError) as error:
         parser.error(str(error))
     print(f'Selesai: {count} baris evaluasi ditulis ke {args.output}')

@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="640" viewBox="0 0 1100 640">
+<rect width="1100" height="640" fill="white"/>
+<g font-family="Times New Roman,serif" fill="black" text-anchor="middle">
+<text x="550" y="30" font-size="20">TABEL I. PERBANDINGAN RATA-RATA PSNR (dB) PADA 10 CITRA</text>
+<text x="550" y="58" font-size="18">TULISAN TANGAN DENGAN VARIASI DENSITAS DAN RASIO SALT:PEPPER</text>
+<path d="M25 80H1075 M25 155H1075" stroke="black" fill="none"/>
+<text x="140" y="113" font-size="23" font-weight="bold">Skenario</text>
+<text x="380" y="113" font-size="23" font-weight="bold">SMF</text>
+<text x="580" y="113" font-size="23" font-weight="bold">PSMF</text>
+<text x="780" y="113" font-size="23" font-weight="bold">IPSMF</text>
+<text x="980" y="113" font-size="23" font-weight="bold">IPSMF</text>
+<text x="780" y="140" font-size="21">(GP = 3)</text>
+<text x="980" y="140" font-size="21">(GP = 5)*</text>
+<text x="140" y="193" font-size="23">30% (25:75)</text>
+<text x="380" y="193" font-size="23">15.260</text>
+<text x="580" y="193" font-size="23">23.677</text>
+<text x="780" y="193" font-size="23">23.940</text>
+<text x="980" y="193" font-size="23" font-weight="bold">24.087</text>
+<path d="M25 215H1075" stroke="#a0a0a0"/>
+<text x="140" y="249" font-size="23">30% (50:50)</text>
+<text x="380" y="249" font-size="23">22.272</text>
+<text x="580" y="249" font-size="23">30.729</text>
+<text x="780" y="249" font-size="23">31.076</text>
+<text x="980" y="249" font-size="23" font-weight="bold">31.124</text>
+<path d="M25 271H1075" stroke="#a0a0a0"/>
+<text x="140" y="305" font-size="23">30% (75:25)</text>
+<text x="380" y="305" font-size="23">27.963</text>
+<text x="580" y="305" font-size="23">28.998</text>
+<text x="780" y="305" font-size="23">29.288</text>
+<text x="980" y="305" font-size="23" font-weight="bold">29.294</text>
+<path d="M25 327H1075" stroke="#a0a0a0"/>
+<text x="140" y="361" font-size="23">60% (25:75)</text>
+<text x="380" y="361" font-size="23">4.655</text>
+<text x="580" y="361" font-size="23">6.740</text>
+<text x="780" y="361" font-size="23" font-weight="bold">7.024</text>
+<text x="980" y="361" font-size="23">6.752</text>
+<path d="M25 383H1075" stroke="#a0a0a0"/>
+<text x="140" y="417" font-size="23">60% (50:50)</text>
+<text x="380" y="417" font-size="23">10.340</text>
+<text x="580" y="417" font-size="23">23.876</text>
+<text x="780" y="417" font-size="23" font-weight="bold">24.117</text>
+<text x="980" y="417" font-size="23">20.649</text>
+<path d="M25 439H1075" stroke="#a0a0a0"/>
+<text x="140" y="473" font-size="23">60% (75:25)</text>
+<text x="380" y="473" font-size="23">18.787</text>
+<text x="580" y="473" font-size="23">20.394</text>
+<text x="780" y="473" font-size="23" font-weight="bold">20.602</text>
+<text x="980" y="473" font-size="23">20.568</text>
+<path d="M25 495H1075" stroke="#a0a0a0"/>
+</g>
+<g font-family="Times New Roman,serif" font-size="18">
+<text x="25" y="565">Setiap sel: rata-rata 10 citra. Tebal: nilai tertinggi pada baris yang sama.</text>
+<text x="25" y="596">*GP5: seluruh 60 hasil bersifat parsial (no_progress); tetap dimasukkan tanpa pengecualian.</text>
+</g></svg>
