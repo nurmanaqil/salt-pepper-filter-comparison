@@ -1,9 +1,11 @@
 __pycache__/
 *.py[cod]
+*.log
+*.zip
 archive/local_cache/
 /bin/
 
-# Data dan tool tambahan lokal; tidak ditambahkan pada commit baru.
+# Data dan tool tambahan lokal; tidak dilacak pada tree final.
 /dataset/
 /additional/
 

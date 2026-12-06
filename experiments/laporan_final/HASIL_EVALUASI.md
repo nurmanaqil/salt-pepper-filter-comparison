@@ -37,6 +37,8 @@ PSNR dirata-ratakan per citra dalam dB; bukan dihitung dari MSE rata-rata. Simpa
 
 ## Kolase citra utuh
 
+Bagian ini mencatat kolase lokal dari proses evaluasi sebelumnya. Dua kolase final yang disertakan di repositori menggunakan e01-050 dan ditampilkan pada README.
+
 Crop dipilih secara tetap: e01-022_x281_y661_1920x1920.
 Dua PNG memuat derau 30% dan 60%, masing-masing tiga komposisi dan enam kolom: clean, noisy, SMF, PSMF, GP3, GP5.
 Seluruh bidang 1920x1920 ditampilkan; hanya skala tampilan diperkecil menjadi 480x480, tanpa memotong citra. Skor dihitung dari resolusi asli.

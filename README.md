@@ -1,240 +1,239 @@
-# Evaluasi filter median pada citra tulisan tangan
+# Evaluasi SMF, PSMF, dan IPSMF pada Citra Tulisan Tangan
 
-Proyek C5: SMF, PSMF, IPSMF GP=3, dan IPSMF GP=5 pada citra grayscale 8-bit.
-**Seluruh kode aktif hanya menggunakan Python standard library. Tidak memerlukan
-NumPy, Pillow, OpenCV, SciPy, atau scikit-image.** Gunakan Python 3.12+.
+Proyek Kelompok C5 mata kuliah Pengolahan Citra Digital. Penelitian ini membandingkan
+SMF, PSMF, serta IPSMF dengan minimum good pixel (GP) 3 dan 5 pada citra tulisan tangan
+grayscale 8-bit yang diberi derau salt-and-pepper. Tujuannya adalah mengevaluasi
+kualitas restorasi pada komposisi derau berbeda, bukan mengukur akurasi pengenalan huruf.
 
-## Isi repository dan data lokal
+**Status final:** 10 crop sumber, 6 kondisi per crop, 4 konfigurasi, **240 hasil restorasi yang telah dievaluasi**.
+Program inti memakai **Python standard library**, tanpa NumPy, Pillow, OpenCV, SciPy,
+atau scikit-image. Dataset gambar dan hasil restorasi lengkap disimpan lokal.
 
-Commit versi Python standar menyertakan kode, tes, dokumentasi, rekap 240 hasil,
-tabel rata-rata/SD, dan dua kolase e01-050 di folder evaluasi. Dataset,
-citra restorasi/mask, additional, log, checkpoint, dan ZIP tetap lokal.
-File historis yang sudah dilacak pada commit sebelumnya tidak dihapus oleh
-aturan ignore ini; folder pilot lama bukan dataset aktif versi sekarang.
+## Hasil evaluasi
 
-Tes dapat dijalankan tanpa dataset asli karena membuat fixture kecil sendiri.
-Untuk menjalankan eksperimen, sediakan data lokal sesuai struktur berikut,
-atau tentukan --clean-dir/--noisy-dir. Repositori tidak menyertakan paket
-unduhan dataset; koordinasikan penyalinannya dengan pemilik dataset.
+Setiap sel merupakan rata-rata aritmetika skor **10 citra** pada metode dan kondisi
+yang sama. Angka tebal adalah rata-rata tertinggi pada baris tersebut. Untuk citra yang sama, PSNR lebih
+tinggi berarti MSE global lebih rendah; SSIM lebih tinggi berarti struktur citra
+lebih mirip acuan. Keduanya tidak langsung menyatakan bahwa huruf terbaca dengan benar.
 
-CSV evaluasi menyimpan lokasi absolut pada perangkat asal sebagai catatan
-run. Angka PSNR/SSIM dan tabel dapat dibaca tanpa gambar, tetapi path tersebut
-perlu disesuaikan sebelum dipakai pada perangkat lain. --resume memerlukan
-checkpoint per crop serta citra/mask lokal. evaluasi.laporan dan figur_ieee
-juga memerlukan konfigurasi/gambar lokal; CSV gabungan saja tidak cukup untuk
-membangun ulang laporan beserta kolase. Ringkasan numerik pada tabel CSV/SVG
-sudah tersedia dan tidak memerlukan gambar untuk dibaca.
+### Rata-rata PSNR (dB)
 
-Eksperimen lengkap telah selesai: 10 crop, 60 kondisi input, 240 hasil.
-Seluruh keluaran GP5 bersifat parsial (no_progress), tetap tercakup dalam tabel.
+| Densitas | Salt:pepper | SMF | PSMF | IPSMF GP3 | IPSMF GP5* |
+|---|---|---:|---:|---:|---:|
+| 30% | 25:75 | 15.260 | 23.677 | 23.940 | **24.087** |
+| 30% | 50:50 | 22.272 | 30.729 | 31.076 | **31.124** |
+| 30% | 75:25 | 27.963 | 28.998 | 29.288 | **29.294** |
+| 60% | 25:75 | 4.655 | 6.740 | **7.024** | 6.752 |
+| 60% | 50:50 | 10.340 | 23.876 | **24.117** | 20.649 |
+| 60% | 75:25 | 18.787 | 20.394 | **20.602** | 20.568 |
 
-## Dataset aktif (lokal)
+### Rata-rata SSIM
 
-```text
-dataset/
-  original/           halaman sumber yang tersedia
-  clean/              10 crop 1920x1920 + metadata dan bukti crop
-  noisy/              60 input: 10 crop x 2 densitas x 3 komposisi
-                      120 mask generator + metadata_derau.csv
-src/
-  image_io.py         pembaca/penulis PNG grayscale 8-bit
-  common.py           median, refleksi batas, detektor dan restorasi sinkron
-  smf/ psmf/ ipsmf/   filter
-  crop/               crop otomatis formulir IAM
-  generator_derau/    injeksi derau dengan random.Random
-evaluasi/
-  evaluasi.py         MSE, PSNR, SSIM
-  run_experiment.py   satu crop dalam seluruh kondisi, atau semua crop
-  batch_evaluasi.py   menghitung ulang metrik hasil yang sudah ada
-experiments/        rekap/tabel di Git; gambar dan checkpoint lengkap hanya lokal
-tests/              uji tanpa paket eksternal
-bin/                arsip lokal, diabaikan Git; jangan dijadikan input
-```
+| Densitas | Salt:pepper | SMF | PSMF | IPSMF GP3 | IPSMF GP5* |
+|---|---|---:|---:|---:|---:|
+| 30% | 25:75 | 0.4114 | 0.8628 | 0.8643 | **0.8651** |
+| 30% | 50:50 | 0.7758 | 0.8840 | 0.8855 | **0.8857** |
+| 30% | 75:25 | **0.9083** | 0.8547 | 0.8563 | 0.8563 |
+| 60% | 25:75 | 0.0284 | 0.2056 | **0.2184** | 0.1551 |
+| 60% | 50:50 | 0.1215 | 0.7952 | **0.8057** | 0.7720 |
+| 60% | 75:25 | 0.6469 | 0.7558 | **0.7629** | 0.7628 |
 
-Satu crop mempunyai enam kondisi: densitas 30%/60%, masing-masing rasio
-**salt:pepper 25:75, 50:50, dan 75:25**. Total 60 citra berderau, bukan 10.
-Data lama dipulihkan tanpa injeksi ulang dan tanpa mengubah byte gambar.
-Metadata tetap mencatat asal generator lama (NumPy/PCG64). Itu catatan
-provenance dataset, bukan dependensi runtime program sekarang.
-Jika dosen mengharuskan proses pembuatan dataset juga memakai Python standar,
-buat dataset derau baru dengan generator standar di bawah; jangan menyatakan
-dataset lama dibuat oleh generator baru. Seed sama tidak menghasilkan mask
-yang sama antara NumPy dan random.Random.
+**\*Seluruh 60 keluaran IPSMF GP5 berhenti dengan `no_progress` dan masih memiliki
+piksel bertanda yang belum direstorasi.** Semua keluaran parsial tetap dimasukkan
+ke rata-rata. PSMF dan IPSMF GP3 menyelesaikan seluruh penanda pada masing-masing 60
+input; status `complete` tidak berarti gambar pulih sempurna.
 
-## Jalankan dari root repository
+Pada data ini, GP5 memperoleh rata-rata PSNR tertinggi pada ketiga kondisi 30%,
+sedangkan GP3 memperoleh rata-rata PSNR dan SSIM tertinggi pada ketiga kondisi 60%.
+SMF memperoleh rata-rata SSIM tertinggi pada 30% dengan rasio 75:25. Karena itu,
+peringkat metode bergantung pada kondisi dan metrik. Perbedaan kecil belum diuji
+signifikansi statistiknya.
 
-Tidak perlu `pip install`. Opsi `-S` menonaktifkan site-packages sehingga
-program dapat dibuktikan berjalan tanpa library eksternal.
+Berkas hasil yang disertakan:
 
-Lihat 10 nama crop:
+- [Rekap 240 hasil individual](experiments/standard/rekap_semua.csv).
+- [Rata-rata dan simpangan baku sampel](experiments/laporan_final/ringkasan_mean_sd.csv).
+- Tabel siap pakai: [PSNR CSV](experiments/laporan_final/tabel_psnr.csv), [PSNR SVG](experiments/laporan_final/tabel_psnr.svg), [SSIM CSV](experiments/laporan_final/tabel_ssim.csv), [SSIM SVG](experiments/laporan_final/tabel_ssim.svg).
+- [Uraian hasil](experiments/laporan_final/HASIL_EVALUASI.md) dan [catatan validasi run lokal](experiments/laporan_final/validasi.json).
 
-```powershell
-python -S -B -m evaluasi.run_experiment --list-crops
-```
+### Contoh visual satu citra
 
-Satu crop, seluruh enam kondisi, empat konfigurasi, **24 hasil**:
+Dua kolase berikut memakai **e01-050_x295_y637_1920x1920**, bukan rata-rata 10 citra.
+Seluruh bidang 1920×1920 ditampilkan utuh, lalu diperkecil hanya untuk penyajian.
+Baris: rasio salt:pepper 25:75, 50:50, 75:25. Kolom: clean, noisy, SMF, PSMF,
+IPSMF GP3, IPSMF GP5. Keluaran GP5 tetap merupakan restorasi parsial.
 
-```powershell
-python -S -B -m evaluasi.run_experiment --crop-id e01-022_x281_y661_1920x1920
-```
+**Densitas 30%**
 
-Tanpa `--crop-id`, hanya crop pertama yang diproses. Untuk seluruh 10 crop
-(**60 input, 240 hasil**, akan jauh lebih lama):
+![Perbandingan e01-050 pada derau 30%](evaluasi/grid_noise_30_18panel_e01-050_x295_y637_1920x1920.png)
 
-```powershell
-python -S -B -m evaluasi.run_experiment --all-crops
-```
+**Densitas 60%**
 
-Tanpa `--resume`, folder run harus baru. Untuk run terpisah, gunakan output baru:
+![Perbandingan e01-050 pada derau 60%](evaluasi/grid_noise_60_18panel_e01-050_x295_y637_1920x1920.png)
 
-```powershell
-python -S -B -m evaluasi.run_experiment --all-crops --output experiments/standard_all
-```
+## Rancangan eksperimen
 
-Alur setiap kondisi: baca clean/noisy -> ukur kualitas input -> jalankan
-SMF/PSMF/IPSMF-GP3/IPSMF-GP5 -> simpan restorasi dan mask -> hitung MSE,
-PSNR, SSIM terhadap clean -> catat CSV. Detektor PSMF dan masing-masing
-varian IPSMF dijalankan sendiri dengan aturan yang identik.
-Tidak menggunakan mask injeksi sebagai detektor.
+| Komponen | Pengaturan |
+|---|---|
+| Citra sumber |10 crop tulisan tangan dari dataset IAM/Zenodo, grayscale 8-bit, 1920×1920 |
+| Nilai salt/pepper |255/0 |
+| Densitas injeksi |30% dan 60% |
+| Komposisi salt:pepper |25:75,50:50,75:25 pada setiap densitas |
+| Jumlah input |10 × 2 × 3 = 60 citra berderau |
+| Konfigurasi |SMF, PSMF, IPSMF GP3, IPSMF GP5 |
+| Pembandingan |Keempat konfigurasi menerima file noisy yang identik untuk setiap kondisi |
+| Seed dasar |42, dengan seed per crop dicatat pada metadata lokal |
+| Evaluasi |MSE global, MSE area berubah, PSNR global, dan SSIM lokal |
 
-Output satu crop:
+Densitas adalah persentase posisi yang dipilih untuk injeksi, bukan rasio salt:pepper.
+Mask injeksi menandai posisi yang dipilih; mask berubah menandai `noisy != clean`.
+Piksel terpilih tidak selalu berubah nilainya jika sudah sama dengan 0 atau 255.
+Rasio intensitas tidak mendefinisikan pola sebaran spasial; posisi injeksi bersifat acak.
 
-```text
-experiments/standard/<crop_id>/
-  config.json              running/complete dan jumlah hasil yang selesai
-  smf_w3/restored/          enam hasil SMF
-  smf_w3/mask_perubahan/    bukan mask deteksi derau
-  psmf_wf3/restored/        enam hasil PSMF
-  psmf_wf3/mask_deteksi/
-  ipsmf_gp3/restored/       enam hasil GP3
-  ipsmf_gp3/mask_deteksi/
-  ipsmf_gp5/restored/       enam hasil GP5
-  ipsmf_gp5/mask_deteksi/
-  evaluasi/rekap.csv        24 baris: kondisi, metrik input/hasil, status
-```
+### Konfigurasi metode pada program
 
-CSV dicatat setelah setiap hasil. `config.json` berstatus `complete` hanya
-setelah semua kondisi selesai. Run terputus bisa dilanjutkan dengan `--resume`. Hasil pada CSV divalidasi
-(parameter, pasangan PNG/mask, dan metrik), lalu dilewati. Hasil tanpa checkpoint
-CSV lengkap dihitung ulang. Program tidak menganggap keluaran parsial sebagai run lengkap.
+| Aspek | SMF | PSMF | IPSMF GP3/GP5 |
+|---|---|---|---|
+| Deteksi |Tidak ada |Aturan adaptif bersama |Aturan adaptif yang sama, dijalankan sendiri |
+| Piksel yang diperbarui |Seluruh piksel |Piksel bertanda impuls |Piksel bertanda impuls |
+| Syarat restorasi |Tidak memakai mask deteksi |Minimal 1 tetangga baik |Minimal 3 atau 5 tetangga baik |
+| Pengganti |Median seluruh jendela |Median tetangga baik |(median+mean)/2 tetangga baik |
+| Jendela restorasi |3×3, satu putaran |WF=3×3, tetap |WF=3×3, tetap |
 
-Untuk menghitung ulang metrik satu crop dari hasil yang sudah tersedia:
+Detektor PSMF dan IPSMF menggunakan langkah berikut:
 
-```powershell
-python -S -B -m evaluasi.batch_evaluasi --crop-id e01-022_x281_y661_1920x1920 --results-root experiments/standard/e01-022_x281_y661_1920x1920 --output experiments/rekap_ulang.csv
-```
+1. Hitung median lokal 3×3 pada input noisy. `RE` adalah proporsi piksel dengan selisih absolut terhadap median sekurang-kurangnya `TI=40`.
+2. Pilih `WD=3` jika `RE <= 0.25`, selainnya `WD=5`.
+3. Gunakan ambang deteksi `TD=65-50*RE` dan maksimum `ND=3` iterasi. **40 bukan TD tetap.**
+4. Pada citra kerja deteksi, hanya piksel yang baru ditandai yang diganti median. Restorasi kemudian dimulai dari noisy asli dan mask deteksi tersebut.
 
-## Memakai beberapa core dan melanjutkan run
+Restorasi memakai pembaruan serentak per iterasi, padding refleksi, dan nilai kerja
+Python float. Pembulatan round-to-even ke 8-bit dilakukan pada keluaran. Iterasi
+berhenti ketika seluruh penanda selesai, tidak ada kemajuan, atau mencapai 100
+iterasi. Tidak ada fallback pembesaran jendela restorasi.
 
-```powershell
-python -S -B -m evaluasi.run_experiment --all-crops --resume --workers 2
-```
+Detektor bersama adaptif, variasi GP, dan WF tetap adalah **kontrol eksperimen
+proyek**. Program ini tidak diklaim sebagai reproduksi persis seluruh parameter
+PSMF/IPSMF dari paper aslinya.
 
-`--workers` menjalankan crop berbeda pada proses berbeda menggunakan modul
-bawaan `concurrent.futures`/`multiprocessing`. Tiap proses memiliki folder
-crop sendiri; parent menggabungkan 240 baris setelah semuanya selesai.
-Rumus filter dan metrik tidak berubah. Mulai dua pekerja pada perangkat
-16 GB jika RAM tersedia sedikit. Jumlah pekerja lebih banyak belum tentu lebih cepat.
+### Definisi metrik
 
-**Jangan jalankan dua koordinator pada output yang sama secara bersamaan.**
-Hentikan run sebelumnya terlebih dahulu. `--resume` melewati pasangan yang
-sudah tercatat lengkap dan memvalidasi konfigurasi. Gambar yang tersimpan
-sebelum metrik selesai akan dihitung ulang agar metadata restorasi tetap benar.
-CSV dan config baru disimpan atomik melalui file sementara. Hasil run lengkap
-akan dipakai kembali tanpa mengubah gambar; rumus hasil baru tetap identik.
+- **MSE global:** rata-rata `(restored-clean)^2` pada seluruh piksel.
+- **MSE area berubah:** rata-rata galat pada mask tetap `noisy != clean`; bukan dasar PSNR global.
+- **PSNR:** `10*log 10(255^2/MSE_global)`, bernilai infinity bila MSE global nol. Tabel merata-ratakan PSNR tiap citra dalam dB, bukan mengubah MSE rata-rata menjadi PSNR.
+- **SSIM:** Gaussian 11×11, sigma 1.5, K1=0.01, K2=0.03, L=255, kovariansi populasi, konvolusi valid, tanpa subsampling. Skor dirata-ratakan pada seluruh posisi valid.
 
-## Definisi eksperimen dan metrik
+## Menjalankan program
 
-- SMF: median lokal pada seluruh piksel, satu putaran, padding reflect.
-- Detektor bersama PSMF/IPSMF: RE dari selisih median3 >=40; WD3 bila
-  RE<=0.25, selainnya WD5; TD=65-50*RE; ND3. Hanya piksel baru yang ditandai
-  diganti pada citra kerja deteksi. Restorasi dimulai dari noisy asli.
-- PSMF: median tetangga yang tidak ditandai, minimal satu tetangga baik.
-- IPSMF: minimal GP3/GP5; pengganti (median+mean)/2.
-- Restorasi sinkron, WF3 tetap, maksimal 100 iterasi, tanpa fallback
-  memperbesar jendela. `no_progress` dan jumlah piksel tersisa dilaporkan.
-- Nilai kerja memakai Python float (double); pembulatan round-to-even saat
-  penyimpanan 8-bit. Berbeda dari float32 versi lama, sehingga jangan
-  mencampur hasil lama dengan run standar yang baru.
-- MSE global membandingkan semua piksel; MSE berubah memakai mask tetap
-  noisy!=clean; PSNR=10*log10(255^2/MSE_global), infinity bila MSE nol.
-- SSIM lokal Gaussian11 sigma1.5, K1=.01 K2=.03 L255, population covariance,
-  konvolusi valid; dirata-ratakan pada semua posisi valid, tanpa subsampling.
-  Definisi sama dengan evaluator lama. SSIM tidak mengukur akurasi OCR.
-- Implementasi memakai array/bytearray, sorted, sum, dan loop standar.
-  Tidak ada fungsi filter maupun SSIM siap pakai dari paket eksternal.
-- Detektor bersama, variasi GP, serta jendela tetap adalah kontrol eksperimen
-  proyek, bukan klaim reproduksi persis seluruh parameter paper asli.
+Gunakan Python 3.12 atau lebih baru. Tidak perlu `pip install`. Semua pengujian final
+dijalankan di Windows. Renderer label figur memakai Windows GDI dan font Times
+New Roman melalui `ctypes`; tes figur tersebut juga memerlukan Windows.
 
-1920x1920 dalam Python murni akan lambat, terutama SSIM dan deteksi berulang.
-Mulai dengan satu crop. Ukuran tidak diperkecil otomatis karena itu akan
-mengubah eksperimen. Run lengkap sudah selesai setelah migrasi; rekapnya tersedia di experiments/standard/rekap_semua.csv.
-
-## CLI tiap tahap
-
-```powershell
-python -S -B -m src.smf.smf --input dataset/noisy --output experiments/smf_manual/restored --mask_output experiments/smf_manual/mask_perubahan --window 3
-python -S -B -m src.psmf.psmf --input dataset/noisy --output experiments/psmf_manual/restored --mask_output experiments/psmf_manual/mask_deteksi --wf 3
-python -S -B -m src.ipsmf.ipsmf --input dataset/noisy --output experiments/ipsmf_manual/restored --mask_output experiments/ipsmf_manual/mask_deteksi --wf 3 --gp 5
-```
-
-CLI filter memproses seluruh 60 input; gunakan runner untuk memilih satu crop.
-Hanya file *_derau.png diproses, bukan mask generator.
-
-Generator baru Python standar (output harus belum ada):
-
-```powershell
-python -S -B -m src.generator_derau.generator_derau --input dataset/clean --output dataset/noisy_standard --noise-rates 30 60 --seed 42
-```
-
-Generator memakai posisi bersama untuk perbandingan tiga rasio dan posisi
-bersarang antar densitas dengan seed sama. Mask injeksi mencatat piksel
-terpilih; mask berubah mencatat piksel yang nilainya benar-benar berubah.
-Injeksi tidak selalu sama dengan jumlah piksel berubah jika nilainya sudah
-0/255. Dataset baru memiliki metadata RNG-nya sendiri.
-Untuk memakai data baru, tambahkan `--noisy-dir dataset/noisy_standard` pada runner.
-
-Pembaca PNG menerima grayscale 8-bit non-interlaced, filter scanline 0..4,
-dan memeriksa CRC. RGB, JPEG, palette, 16-bit, dan Adam7 ditolak eksplisit.
-Bukti crop JPEG lama hanya dokumentasi; tidak dibaca algoritme.
-
-## Verifikasi
+### Verifikasi tanpa dataset asli
 
 ```powershell
 python -S -B -m unittest discover -s tests -v
 ```
 
-Tes mencakup PNG, perhitungan median/mean manual, restorasi sinkron dan macet,
-detektor bersama, generator, MSE/PSNR, SSIM terhadap Gaussian langsung,
-dan pipeline satu crop dalam enam kondisi (24 hasil, fixture kecil).
+Tes membuat citra kecil di folder sementara. Cakupannya meliputi PNG, median/mean,
+deteksi dan restorasi, generator derau, metrik, hasil serial/paralel, checkpoint,
+tabel dan penyusunan figur. `-S` menonaktifkan pemuatan site-packages.
 
-Hasil lama sudah dikeluarkan dari folder eksperimen aktif. Penghapusan oleh
-agen ditolak keamanan otomatis; arsip masih ada di bin/legacy_outputs.
+### Menyiapkan data lokal
 
-## Tabel rata-rata dan kolase citra utuh
+Dataset dan citra hasil filter **tidak disertakan dalam Git**. Salin data eksperimen
+dari penyimpanan tim ke struktur berikut sebelum menjalankan filter:
 
-Setelah seluruh 240 hasil selesai, jalankan:
-
-```powershell
-python -S -B -m evaluasi.laporan
+```text
+dataset/
+  clean/
+    metadata_crop.csv
+    size_1920/<crop_id>.png
+  noisy/
+    metadata_derau.csv
+    size_1920/noise_30/{25_75,50_50,75_25}/...
+    size_1920/noise_60/{25_75,50_50,75_25}/...
 ```
 
-Output di `experiments/laporan_final`: dua tabel rata-rata PSNR/SSIM dalam
-CSV dan SVG, mean/SD per kelompok, Markdown/HTML, serta dua kolase satu crop
-dalam keenam kondisi. Kolase menampilkan citra utuh yang diperkecil hanya untuk
-tampilan, tanpa crop. Setiap sel tabel berasal dari 10 citra; hasil parsial
-GP5 tetap dimasukkan dan diberi catatan. Folder output harus baru; gunakan
-`--output` lain bila laporan sudah ada. Tidak menjalankan ulang filter atau SSIM.
+Metadata noisy mencatat pasangan clean/noisy dan mask generator. Dapatkan folder
+beserta metadata, bukan gambar terpisah tanpa identitas kondisinya.
 
-### Figur bergaya IEEE
+**Asal dataset derau:** angka evaluasi yang dipublikasikan memakai data dari generator
+awal **NumPy 2.3.5 `default_rng`/PCG64**. Filter dan evaluator akhir memakai Python
+standar. Generator sekarang memakai `random.Random`/MT19937: seed 42 yang sama
+**tidak** menghasilkan mask yang identik dengan generator lama. Jangan mengklaim
+data atau tabel lama dibuat oleh generator baru. Jika ketentuan tugas mencakup
+pembuatan derau tanpa paket eksternal, buat dataset baru lalu ulangi eksperimen.
+
+### Satu crop atau seluruh dataset
 
 ```powershell
-python -S -B -m evaluasi.figur_ieee
+# Lihat nama crop dari metadata lokal
+python -S -B -m evaluasi.run_experiment --list-crops
+
+# Satu crop, enam kondisi, empat konfigurasi: 24 hasil
+python -S -B -m evaluasi.run_experiment --crop-id e01-050_x295_y637_1920x1920 --output experiments/run_baru
+
+# Seluruh 10 crop: 240 hasil; gunakan folder output baru
+python -S -B -m evaluasi.run_experiment --all-crops --workers 2 --output experiments/run_semua
 ```
 
-Enam figur 2x3, satu per kondisi, di experiments/laporan_final/figur_ieee.
-PNG grayscale600dpi, lebar7.16inci, label Times New Roman9pt, tanpa memotong
-citra. Caption terpisah dan contoh figure* tersedia. Render font memakai
-Windows GDI melalui ctypes bawaan; algoritme dan metrik tetap tanpa paket eksternal.
-Gunakan PNG tanpa akhiran _preview untuk naskah. Jangan memperkecil lebarnya
-menjadi satu kolom tanpa menyesuaikan keterbacaan label.
+Untuk melanjutkan run pada **lokasi data dan konfigurasi yang sama**:
+
+```powershell
+python -S -B -m evaluasi.run_experiment --all-crops --workers 2 --resume --output experiments/run_semua
+```
+
+Mulai dengan dua pekerja; tambah hanya jika CPU dan RAM mencukupi. Jangan menjalankan
+dua koordinator pada folder output yang sama. CSV/config dicatat atomik; hasil
+checkpoint lengkap divalidasi dan dilewati. Gambar tanpa checkpoint metrik lengkap
+akan dihitung ulang. `config.json` menjadi `complete` setelah seluruh hasil crop selesai.
+
+### Generator baru dan pembuatan laporan
+
+```powershell
+# Membuat data derau baru memakai Python standar; output harus belum ada
+python -S -B -m src.generator_derau.generator_derau --input dataset/clean --output dataset/noisy_standard --noise-rates 30 60 --seed 42
+
+# Contoh run memakai data baru; hasilnya merupakan eksperimen baru
+python -S -B -m evaluasi.run_experiment --all-crops --noisy-dir dataset/noisy_standard --output experiments/run_standard_rng --workers 2
+
+# Setelah run_semua selesai; memerlukan CSV, config per crop, dan gambar lokal
+python -S -B -m evaluasi.laporan --input experiments/run_semua/rekap_semua.csv --output experiments/laporan_baru
+```
+
+CSV yang dipublikasikan menyimpan path absolut perangkat asal sebagai catatan run.
+Angka metrik dan tabel tetap dapat dibaca tanpa gambar. Pada perangkat lain,
+`--resume`, pembuatan laporan lengkap dan kolase memerlukan data/config lokal
+serta penyesuaian path. CSV gabungan saja tidak cukup untuk membangun ulang kolase.
+
+## Struktur dan batas repository final
+
+```text
+src/                         algoritme, I/O PNG, crop dan generator standar
+evaluasi/                    runner, metrik, pembuat laporan dan 2 kolase pilihan
+tests/                       pengujian dengan fixture sementara
+docs/                        ringkasan teknis proyek
+experiments/standard/         hanya rekap_semua.csv
+experiments/laporan_final/    ringkasan mean/SD, tabel CSV/SVG dan catatan hasil
+README.md                    panduan dan hasil evaluasi
+requirements.txt             tidak ada dependensi eksternal
+```
+
+Dataset, citra restorasi/mask, `additional/`, `bin/`, cache, log runtime, checkpoint,
+dan ZIP tetap lokal dan diabaikan Git. Hasil pilot lama tidak termasuk tree final;
+riwayat commit lama tidak ditulis ulang. Dua PNG kolase di `evaluasi/` adalah
+pengecualian yang sengaja disertakan untuk memperlihatkan hasil.
+
+## Batas kesimpulan
+
+Hasil berasal dari 10 crop dan satu seed dasar. Sepuluh crop tidak otomatis berarti
+sepuluh penulis independen. Tidak ada uji signifikansi, OCR, atau pengukuran
+pelestarian bentuk setiap huruf. Hasil parsial GP5 tidak disaring dari evaluasi.
+Berkas `validasi.json` mencatat pemeriksaan run lokal sebelum gambar dikecualikan
+dari Git; angka jumlah gambar di sana bukan inventaris isi repository final.
+
+## Rujukan metode
+
+- Z. Wang dan D. Zhang, “Progressive Switching Median Filter for the Removal of Impulse Noise from Highly Corrupted Images,” IEEE Transactions on Circuits and Systems II, 46(1), 78–80, 1999.
+- S. T. Boo, H. Ibrahim, dan K. K. V. Toh, “An Improved Progressive Switching Median Filter,” ICFCC, 2009. DOI: 10.1109/ICFCC.2009.87.

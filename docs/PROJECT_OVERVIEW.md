@@ -1,20 +1,26 @@
-# Status proyek: Python standar
+# Peta program dan hasil final
 
-Lihat README.md untuk perintah dan definisi metode terbaru.
+Lihat [README utama](../README.md) untuk tabel evaluasi dan perintah menjalankan program.
 
-- Dataset aktif: dataset/clean (10 crop), dataset/noisy (60 kondisi dan 120 mask).
-- Pipeline aktif: python -S -B -m evaluasi.run_experiment --crop-id <id>.
-- Satu crop: enam kondisi, empat konfigurasi, 24 hasil dengan PSNR/SSIM.
-- Semua crop: --all-crops, total 240 hasil.
-- Tidak ada dependensi eksternal pada kode aktif; PNG ditangani src/image_io.py.
-- Hasil sebelum migrasi dipisahkan ke bin/legacy_outputs, bukan hasil versi baru.
-- Dataset lama tetap memiliki provenance generator NumPy. Generator baru memakai
-  random.Random; hasil seed tidak identik. Baca README sebelum membuat data baru.
-- Eksperimen lengkap selesai: 10 crop, 60 input, 240 hasil dan 240 mask filter lokal.
-- Git menyertakan kode, tes, dokumentasi, rekap/tabel, dan dua kolase e01-050.
-- Dataset, citra restorasi/mask, additional, log dan checkpoint tidak ditambahkan.
-- Tes memakai temporary directory dan fixture kecil, tanpa dataset asli.
-- Rekap gabungan: experiments/standard/rekap_semua.csv; tabel: experiments/laporan_final.
-- Path citra dalam CSV adalah lokasi absolut perangkat asal; laporan/kolase ulang
-  memerlukan data lokal dan penyesuaian path pada perangkat lain.
-- Seluruh 60 hasil GP5 berhenti no_progress; hasil parsial tetap disertakan dalam evaluasi.
+| Modul | Tanggung jawab |
+|---|---|
+| src/image_io.py | Membaca/menulis PNG grayscale 8-bit non-interlaced, memeriksa CRC |
+| src/common.py | Median, padding reflect, detektor bersama, restorasi progresif sinkron |
+| src/smf, src/psmf, src/ipsmf | Konfigurasi tiga keluarga filter dan CLI |
+| src/filter_cli.py | Alur folder serta penyimpanan gambar, mask dan metadata |
+| src/generator_derau | Generator baru random.Random; berbeda dari RNG dataset historis |
+| evaluasi/evaluasi.py | MSE global/area berubah, PSNR global, SSIM Gaussian lokal |
+| evaluasi/run_experiment.py | Pemrosesan antar-crop, checkpoint, resume dan rekap gabungan |
+| evaluasi/laporan.py | Validasi 240 hasil dan pembuatan tabel/kolase dari run lokal lengkap |
+| evaluasi/figur_ieee.py | Figur grayscale dengan font Windows; tidak mengubah metrik |
+| tests/test_standard.py | Pengujian dengan data buatan di temporary directory |
+
+Run final selesai pada 10 crop × 6 kondisi × 4 konfigurasi. Semua 60 hasil GP5
+berstatus no_progress dan tetap tercakup pada rata-rata. PSMF dan GP3 masing-masing
+menyelesaikan penanda pada 60 input. Nilai ini tidak mengukur keberhasilan OCR.
+
+Data gambar dan tool additional tidak disertakan. Rekap numerik tersedia pada
+[rekap_semua.csv](../experiments/standard/rekap_semua.csv), sedangkan
+[ringkasan mean/SD](../experiments/laporan_final/ringkasan_mean_sd.csv) berisi 24 kelompok,
+masing-masing 10 citra. Path gambar pada rekap adalah lokasi perangkat asal dan
+memerlukan penyesuaian jika dipakai untuk resume/kolase pada perangkat lain.
